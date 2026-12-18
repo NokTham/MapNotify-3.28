@@ -85,6 +85,8 @@ public partial class MapNotify_3_28 : BaseSettingsPlugin<MapNotifySettings> // T
     private long _lastLiveSlotRefreshMs;
     private long _liveSlotRefreshUntilMs;
     private bool _leftMouseWasDown;
+    private RectangleF? _hoveredItemTooltipRect;
+    private Element _tooltipShownWhileAltHeld;
 
     private static readonly int[] ExpeditionLockerIndices =
     {
@@ -773,6 +775,8 @@ public partial class MapNotify_3_28 : BaseSettingsPlugin<MapNotifySettings> // T
             _lastLiveSlotRefreshMs = now;
         }
 
+        UpdateHoveredItemTooltipRect();
+
         if (Settings.FilterInventory && ui.InventoryPanel.IsVisible)
         {
             if (refreshLiveSlots)
@@ -1074,6 +1078,73 @@ public partial class MapNotify_3_28 : BaseSettingsPlugin<MapNotifySettings> // T
             if (hoverItem?.Item != null && ItemIsMap(hoverItem.Item))
                 RenderItem(hoverItem, hoverItem.Item);
         }
+    }
+
+    /// <summary>
+    /// Tracks the game tooltip rectangle for the item currently under the cursor.
+    /// Used to avoid drawing MapNotify highlights behind the in-game tooltip.
+    /// Mirrors Ninja Pricer's Alt-pinned tooltip handling (UIHover can be invalid while Alt is held).
+    /// </summary>
+    private void UpdateHoveredItemTooltipRect()
+    {
+        _hoveredItemTooltipRect = null;
+        if (ingameState == null)
+        {
+            _tooltipShownWhileAltHeld = null;
+            return;
+        }
+
+        try
+        {
+            var uiHover = ingameState.UIHover;
+            var altHeld = Input.IsKeyDown(System.Windows.Forms.Keys.Menu);
+            var tooltip =
+                altHeld && _tooltipShownWhileAltHeld is { Address: not 0, IsVisible: true } heldTooltip
+                    ? heldTooltip
+                    : FindShownTooltip(uiHover);
+
+            _tooltipShownWhileAltHeld = altHeld ? tooltip : null;
+            if (tooltip == null)
+                return;
+
+            var rect = tooltip.GetClientRect();
+            if (rect.Width > 0 && rect.Height > 0)
+                _hoveredItemTooltipRect = rect;
+        }
+        catch
+        {
+            // Tooltip state is transient; ignore and skip occlusion for this frame.
+            _hoveredItemTooltipRect = null;
+        }
+    }
+
+    private Element FindShownTooltip(Element uiHover)
+    {
+        var hovered = uiHover is { Address: not 0, IsValid: true }
+            ? uiHover
+            : ingameState?.UIHoverTooltip;
+        var tooltip = hovered is { Address: not 0, IsValid: true } ? hovered.Tooltip : null;
+        return tooltip is { Address: not 0, IsVisible: true } ? tooltip : null;
+    }
+
+    private bool IsObscuredByGameTooltip(RectangleF rect)
+    {
+        return _hoveredItemTooltipRect?.Intersects(rect) ?? false;
+    }
+
+    private bool IsHoveredUiElement(Element element)
+    {
+        if (element == null || ingameState == null)
+            return false;
+
+        var uiHover = ingameState.UIHover;
+        if (uiHover is { Address: not 0, IsValid: true } && uiHover.Address == element.Address)
+            return true;
+
+        // Alt-advanced-tooltip case: UIHover may be invalid while UIHoverTooltip still points at the hovered element.
+        var hoverTooltipOwner = ingameState.UIHoverTooltip;
+        return hoverTooltipOwner is { Address: not 0, IsValid: true }
+            && hoverTooltipOwner.Address == element.Address;
     }
 
     private void DrawBordersForItems(

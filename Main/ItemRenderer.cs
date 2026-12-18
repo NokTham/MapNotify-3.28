@@ -586,6 +586,10 @@ namespace MapNotify_3_28
             itemDetails.SetItem(item);
 
             var rect = rectOverride ?? item.GetClientRect();
+            // Don't hide the hovered item's own highlight; only hide other items obscured by the game tooltip.
+            if (!IsHoveredUiElement(item) && IsObscuredByGameTooltip(rect))
+                return;
+
             double fillPercent = Settings.AreaFill; // 0 = nothing, 100 = full item area
             double shrinkPerSide = (100.0 - fillPercent) / 200.0;
             var deflateWidth = (int)(rect.Width * shrinkPerSide);
