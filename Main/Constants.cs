@@ -64,6 +64,25 @@ namespace MapNotify_3_28
             new ConcurrentDictionary<string, bool>(StringComparer.Ordinal);
 
         /// <summary>
+        /// Divine Vessel "Deified" map mods (e.g. MapPantheonFlask*) are enchantments but their
+        /// raw name does not contain "Enchant". Treat them as enchantments for ordering/counting.
+        /// </summary>
+        public static bool IsPantheonFlaskEnchant(string rawName)
+        {
+            return !string.IsNullOrEmpty(rawName)
+                && rawName.Contains("PantheonFlask", StringComparison.OrdinalIgnoreCase);
+        }
+
+        public static bool IsEnchantmentMod(string rawName, string affixType = null)
+        {
+            return (!string.IsNullOrEmpty(affixType)
+                    && affixType.Contains("Enchant", StringComparison.OrdinalIgnoreCase))
+                || (!string.IsNullOrEmpty(rawName)
+                    && rawName.Contains("Enchant", StringComparison.OrdinalIgnoreCase))
+                || IsPantheonFlaskEnchant(rawName);
+        }
+
+        /// <summary>
         /// Returns true when the raw mod name contains any blacklisted fragment.
         /// Results are memoized because mod names repeat across every item update.
         /// </summary>

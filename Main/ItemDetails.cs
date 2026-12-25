@@ -522,8 +522,7 @@ namespace MapNotify_3_28 // Keep the same namespace
                     if (Constants.IsModBlacklisted(mod.RawName)) { ModCount--; continue; }
 
                     var type = mod.ModRecord?.AffixType.ToString() ?? "";
-                    if (type.Contains("Enchant", StringComparison.OrdinalIgnoreCase) ||
-                        mod.RawName.Contains("Enchant", StringComparison.OrdinalIgnoreCase))
+                    if (Constants.IsEnchantmentMod(mod.RawName, type))
                         ModCount--;
                 }
             }

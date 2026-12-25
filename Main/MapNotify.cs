@@ -291,7 +291,8 @@ public partial class MapNotify_3_28 : BaseSettingsPlugin<MapNotifySettings> // T
                         || m.AffixType == ModType.Suffix
                         || m.AffixType == ModType.Unique
                         || m.AffixType == ModType.ExpeditionLogbook
-                        || m.AffixType == ModType.Enchantment;
+                        || m.AffixType == ModType.Enchantment
+                        || Constants.IsPantheonFlaskEnchant(m.Key);
                     if (!isRollableAffix)
                         return false;
 
@@ -368,6 +369,8 @@ public partial class MapNotify_3_28 : BaseSettingsPlugin<MapNotifySettings> // T
 
             string DetermineAffix(ModsDat.ModRecord m)
             {
+                if (Constants.IsPantheonFlaskEnchant(m.Key))
+                    return "Enchantment";
                 if (m.AffixType == ModType.Prefix)
                     return "Prefix";
                 if (m.AffixType == ModType.Suffix)
@@ -1226,14 +1229,14 @@ public partial class MapNotify_3_28 : BaseSettingsPlugin<MapNotifySettings> // T
         var explicitModsFromItem = mods
             .ItemMods.Where(m => m.ModRecord != null)
             .Where(m =>
-                m.ModRecord.AffixType.ToString().Contains("Prefix")
-                || m.ModRecord.AffixType.ToString().Contains("Suffix")
-                || m.ModRecord.AffixType.ToString().Contains("Implicit")
-                || m.ModRecord.AffixType.ToString().Contains("Unique")
-                || // Include Unique modifiers for Valdo maps
-                m.ModRecord.AffixType.ToString().Contains("Enchant")
-                || m.RawName.Contains("Enchant")
-            )
+            {
+                var affixType = m.ModRecord.AffixType.ToString();
+                return affixType.Contains("Prefix")
+                    || affixType.Contains("Suffix")
+                    || affixType.Contains("Implicit")
+                    || affixType.Contains("Unique")
+                    || Constants.IsEnchantmentMod(m.RawName, affixType);
+            })
             .Where(m => !string.IsNullOrEmpty(m.Name))
             .Where(m => !Constants.IsModBlacklisted(m.RawName))
             .GroupBy(m => WhitespaceRegex.Replace(m.RawName, ""), StringComparer.OrdinalIgnoreCase)
@@ -1241,7 +1244,7 @@ public partial class MapNotify_3_28 : BaseSettingsPlugin<MapNotifySettings> // T
             .OrderBy(m =>
             {
                 var type = m.ModRecord.AffixType.ToString();
-                if (type.Contains("Enchant") || m.RawName.Contains("Enchant"))
+                if (Constants.IsEnchantmentMod(m.RawName, type))
                     return 0;
                 if (type.Contains("Implicit"))
                     return 1;
@@ -1341,7 +1344,7 @@ public partial class MapNotify_3_28 : BaseSettingsPlugin<MapNotifySettings> // T
             }
 
             string affixType = mod.ModRecord.AffixType.ToString();
-            if (mod.RawName.Contains("Enchant") || affixType.Contains("Enchant"))
+            if (Constants.IsEnchantmentMod(mod.RawName, affixType))
                 affixType = "Enchant";
 
             var interestEntry = MatchInterest(mod.RawName);
